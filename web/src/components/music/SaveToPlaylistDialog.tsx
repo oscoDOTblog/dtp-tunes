@@ -105,7 +105,7 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
         role="dialog"
         aria-modal="true"
         aria-labelledby="save-to-playlist-title"
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-border-subtle bg-bg-elevated shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl border border-border-subtle bg-bg-elevated shadow-2xl sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">

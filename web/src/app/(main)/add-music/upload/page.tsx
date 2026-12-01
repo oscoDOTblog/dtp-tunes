@@ -130,7 +130,7 @@ export default function UploadMusicPage() {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
-  return <div className="mx-auto flex max-w-3xl flex-col gap-5 p-6 pb-32">
+  return <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
     <div><h1 className="text-3xl font-bold text-fg-primary">Upload audio</h1><p className="text-sm text-fg-secondary">Choose files or a whole folder, then review the album and track list before anything is uploaded.</p></div>
     <div className="flex flex-col items-stretch gap-3 rounded-xl border border-dashed border-border-subtle bg-bg-elevated p-8 text-center sm:flex-row sm:items-center sm:justify-center">
       <label className="cursor-pointer focus-within:outline-2 focus-within:outline-accent">

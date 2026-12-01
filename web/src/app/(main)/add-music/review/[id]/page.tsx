@@ -68,7 +68,7 @@ export default function ReviewPage({ params }: { params: Promise<{ id: string }>
   if (user?.role !== "admin") return <p className="p-6 text-fg-secondary">Admin access required.</p>;
   const progress = job && job.total > 0 ? Math.min(100, Math.round((job.current / job.total) * 100)) : 0;
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5 p-6 pb-32">
+    <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div><h1 className="text-3xl font-bold text-fg-primary">Review tracks</h1><p className="text-sm text-fg-secondary">{job?.album.title || "Loading…"} · {job?.album.artist || "Unknown artist"}</p></div>
       {job?.status === "queued" && <p className="text-sm text-fg-secondary">Waiting for worker…</p>}
       {job?.status === "downloading" && <div className="flex flex-col gap-2">

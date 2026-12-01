@@ -17,7 +17,7 @@ export function MobileNav() {
   const { user } = useAuth();
   const pathname = usePathname();
   return (
-    <nav className="flex h-16 flex-shrink-0 items-center justify-around border-t border-border-subtle bg-bg-elevated md:hidden">
+    <nav className="flex h-14 flex-shrink-0 items-center justify-around border-t border-border-subtle bg-bg-elevated md:hidden">
       {(user?.role === "admin" ? [...items, { href: "/import-playlist", label: "Import", icon: ArrowRightLeft }] : items).map(({ href, label, icon: Icon }) => {
         const active = pathname === href;
         return (

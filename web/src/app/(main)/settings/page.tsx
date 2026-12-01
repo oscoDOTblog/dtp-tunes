@@ -602,7 +602,7 @@ export default function SettingsPage() {
   const { user } = useAuth();
 
   return (
-    <div className="flex flex-col gap-10 p-6 pb-32">
+    <div className="flex flex-col gap-6 px-4 py-5 pb-10 sm:gap-10 sm:p-6 sm:pb-32">
       <h1 className="text-2xl font-bold text-fg-primary">Settings</h1>
       <AppearanceSection />
       <hr className="border-border-subtle" />

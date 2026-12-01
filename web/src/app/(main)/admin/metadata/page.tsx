@@ -679,7 +679,7 @@ function MetadataEditor({ initialAlbumId }: { initialAlbumId: string | null }) {
   const changeCount = (albumDirty ? 1 : 0) + dirtySongs.length;
 
   return (
-    <div className="flex flex-col gap-6 p-6 pb-32">
+    <div className="flex flex-col gap-6 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div>
         <h1 className="text-2xl font-bold text-fg-primary">Edit library information</h1>
         <p className="mt-1 max-w-2xl text-sm text-fg-secondary">

@@ -43,7 +43,7 @@ export default function ArtistPage({ params }: { params: Promise<{ id: string }>
   if (error || !data) return <ErrorState message={error ?? "Artist not found"} onRetry={refetch} />;
 
   return (
-    <div className="flex flex-col gap-8 p-6 pb-32">
+    <div className="flex flex-col gap-8 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div className="flex items-center gap-6">
         <div className="relative h-40 w-40 flex-shrink-0 overflow-hidden rounded-full bg-bg-elevated-2 shadow-2xl">
           {data.artist.coverArtId ? (

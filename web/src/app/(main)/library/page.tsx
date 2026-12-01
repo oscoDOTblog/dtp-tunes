@@ -30,7 +30,7 @@ export default function LibraryPage() {
   const starred = useFetch<Song[]>(tab === "starred" ? "/api/starred/songs" : null);
 
   return (
-    <div className="flex flex-col gap-6 p-6 pb-32">
+    <div className="flex flex-col gap-6 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <h1 className="text-2xl font-bold text-fg-primary">Your Library</h1>
 
       <div className="flex gap-1 border-b border-border-subtle sm:gap-2">

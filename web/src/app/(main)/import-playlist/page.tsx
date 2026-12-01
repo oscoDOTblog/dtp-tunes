@@ -107,7 +107,7 @@ export default function ImportPlaylistPage() {
 
   const working = job && ["queuedExtraction", "extracting", "queuedImport", "importing"].includes(job.status);
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 pb-32">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div><h1 className="flex items-center gap-3 text-3xl font-bold text-fg-primary"><ArrowRightLeft className="text-accent" /> Import Playlist</h1><p className="mt-1 text-sm text-fg-secondary">Transfer a public Apple Music playlist into your YouTube Music library.</p></div>
       {integration && (!integration.appleMusicConfigured || !integration.youtubeConfigured) && <p className="rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">Developer credentials are incomplete. Add the Apple Music and Google OAuth variables to the Docker environment.</p>}
       {integration && <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-bg-elevated p-5"><div><h2 className="font-semibold text-fg-primary">YouTube account</h2><p className="text-sm text-fg-secondary">{integration.youtubeConnected ? `Connected as ${integration.youtubeChannelTitle ?? "your channel"}` : "Connect the account that owns the destination playlists."}</p></div>{integration.youtubeConnected ? <div className="flex items-center gap-3"><span className="flex items-center gap-2 text-sm text-accent"><Check size={16} /> Connected</span><Button size="sm" variant="ghost" onClick={disconnect} disabled={busy}>Disconnect</Button></div> : <Button onClick={connect} disabled={busy || !integration.youtubeConfigured}>Connect YouTube</Button>}</section>}

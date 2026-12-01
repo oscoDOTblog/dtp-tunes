@@ -58,7 +58,7 @@ export default function IngestQueuePage() {
   if (user?.role !== "admin") return <p className="p-6 text-fg-secondary">Admin access required.</p>;
   const hasTerminal = jobs.some((job) => TERMINAL.has(job.status));
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-5 p-6 pb-32">
+    <div className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div className="flex items-center justify-between"><h1 className="text-3xl font-bold text-fg-primary">Music queue</h1><Link href="/add-music" className="text-sm text-accent hover:underline">New download</Link></div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">

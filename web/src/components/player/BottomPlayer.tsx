@@ -61,7 +61,7 @@ export function BottomPlayer() {
 
   if (!currentSong) {
     return (
-      <footer className="flex h-20 flex-shrink-0 items-center justify-center border-t border-border-subtle bg-bg-elevated px-4 text-sm text-fg-muted">
+      <footer className="flex h-16 flex-shrink-0 items-center justify-center border-t border-border-subtle bg-bg-elevated px-4 text-sm text-fg-muted sm:h-20">
         Nothing playing — pick a song to get started
       </footer>
     );
@@ -71,7 +71,7 @@ export function BottomPlayer() {
 
   return (
     <>
-      <footer className="flex h-20 flex-shrink-0 items-center gap-4 border-t border-border-subtle bg-bg-elevated px-4">
+      <footer className="flex h-16 flex-shrink-0 items-center gap-4 border-t border-border-subtle bg-bg-elevated px-4 sm:h-20">
         <button className="flex min-w-0 items-center gap-3 text-left md:w-64" onClick={() => setSheetOpen(true)}>
           <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-md bg-bg-elevated-2">
             <Image src={coverUrl(currentSong.coverArtId, 120)} alt={currentSong.title} fill sizes="56px" className="object-cover" unoptimized />

@@ -173,7 +173,7 @@ export default function AddMusicPage() {
   const activeDownload = activeJob && ACTIVE_JOB_STATUSES.has(activeJob.status) ? activeJob : null;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6 pb-32">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div className="flex items-center justify-between gap-3">
         <div><h1 className="text-3xl font-bold text-fg-primary">Add Music</h1><p className="text-sm text-fg-secondary">Download a track or playlist into your library.</p></div>
         <Link href="/add-music/queue" className="text-sm text-accent hover:underline">View queue</Link>

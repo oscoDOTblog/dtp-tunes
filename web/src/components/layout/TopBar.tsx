@@ -74,7 +74,7 @@ export function TopBar() {
   const { user, logout } = useAuth();
 
   return (
-    <header className="flex h-16 flex-shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-bg-base/80 px-4 backdrop-blur">
+    <header className="flex h-14 flex-shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-bg-base/80 px-4 backdrop-blur sm:h-16">
       <Suspense fallback={<div className="h-9 max-w-md flex-1 rounded-full bg-bg-elevated-2" />}>
         <TopBarSearch />
       </Suspense>

@@ -21,11 +21,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [isLoading, user, router]);
 
   if (isLoading || !user) {
-    return <div className="flex h-screen w-full items-center justify-center bg-bg-base text-fg-secondary">Loading dtp-tunes…</div>;
+    return <div className="flex h-dvh w-full items-center justify-center bg-bg-base text-fg-secondary">Loading dtp-tunes…</div>;
   }
 
   return (
-    <div className="flex h-screen w-full flex-col bg-bg-base">
+    <div className="flex h-dvh w-full flex-col bg-bg-base">
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

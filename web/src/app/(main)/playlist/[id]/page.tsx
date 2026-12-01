@@ -323,7 +323,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
   const { playlist, songs } = data;
 
   return (
-    <div className="flex flex-col gap-8 p-6 pb-32">
+    <div className="flex flex-col gap-8 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <PlaylistCover coverArtIds={playlist.coverArtIds} size="lg" alt={playlist.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-3">

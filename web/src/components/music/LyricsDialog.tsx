@@ -118,7 +118,7 @@ export function LyricsDialog({ song, onClose }: LyricsDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="lyrics-dialog-title"
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-t-2xl border border-border-subtle bg-bg-elevated shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-t-2xl border border-border-subtle bg-bg-elevated shadow-2xl sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-border-subtle px-5 py-4">

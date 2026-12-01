@@ -79,15 +79,15 @@ export default function AlbumPage({ params }: { params: Promise<{ id: string }> 
   const { album, songs } = data;
 
   return (
-    <div className="grid gap-8 p-5 pb-32 sm:p-6 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-start lg:gap-10 xl:gap-14">
+    <div className="grid gap-8 p-5 pb-10 sm:p-6 sm:pb-32 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] lg:items-start lg:gap-10 xl:gap-14">
       <aside className="flex flex-col items-center text-center lg:sticky lg:top-6">
         <div className="mb-4 text-sm font-medium text-fg-primary">
           {album.artistId ? <Link href={`/artist/${album.artistId}`} className="hover:underline">{album.artistName}</Link> : album.artistName ?? "Unknown Artist"}
         </div>
-        <div className="relative aspect-square w-full max-w-80 overflow-hidden rounded-2xl bg-bg-elevated-2 shadow-2xl lg:max-w-none">
+        <div className="relative aspect-square w-full max-w-56 overflow-hidden rounded-2xl bg-bg-elevated-2 shadow-2xl sm:max-w-80 lg:max-w-none">
           <Image src={coverUrl(album.coverArtId, 700)} alt={album.name} fill sizes="(min-width: 1024px) 352px, 320px" className="object-cover" unoptimized />
         </div>
-        <h1 className="mt-6 text-3xl font-bold text-fg-primary sm:text-4xl">{album.name}</h1>
+        <h1 className="mt-6 text-2xl font-bold text-fg-primary sm:mt-8 sm:text-3xl lg:text-4xl">{album.name}</h1>
         <p className="mt-3 text-sm text-fg-secondary">
           Album{album.year ? ` · ${album.year}` : ""}
         </p>

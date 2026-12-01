@@ -20,7 +20,7 @@ export default function SearchPage() {
   const { data, isLoading, error, refetch } = useFetch<SearchResult>(path, [query]);
 
   return (
-    <div className="flex flex-col gap-8 p-6 pb-32">
+    <div className="flex flex-col gap-8 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
       {!query && <EmptyState icon={<SearchIcon size={40} />} title="Search your library" description="Find artists, albums, and songs." />}
 
       {isLoading && <p className="text-sm text-fg-secondary">Searching…</p>}
