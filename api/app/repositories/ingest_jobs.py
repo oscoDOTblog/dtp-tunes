@@ -19,6 +19,7 @@ def public_job(doc: dict) -> dict:
     keys = (
         "mode", "status", "url", "album", "current", "total", "currentTitle",
         "error", "createdAt", "updatedAt", "finishedAt", "retryCount", "scanError",
+        "albumId",
     )
     result = {"id": doc["_id"], **{key: doc.get(key) for key in keys}}
     result["tracks"] = [

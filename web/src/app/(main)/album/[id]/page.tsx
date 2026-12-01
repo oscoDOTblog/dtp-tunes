@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, ListPlus, Play, Trash2 } from "lucide-react";
+import { Download, ListPlus, Pencil, Play, Trash2 } from "lucide-react";
 import { useFetch } from "@/lib/useFetch";
 import { SongRow } from "@/components/music/SongRow";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -100,6 +100,11 @@ export default function AlbumPage({ params }: { params: Promise<{ id: string }> 
           <Button variant="secondary" onClick={() => downloadAlbum(album.name)} disabled={downloading}>
             <Download size={16} /> {downloading ? "Downloading…" : "Download"}
           </Button>
+          {user?.role === "admin" && (
+            <Button variant="secondary" onClick={() => router.push(`/admin/metadata?album=${album.id}`)}>
+              <Pencil size={16} /> Edit info
+            </Button>
+          )}
           {user?.role === "admin" && <Button variant="outline" className="border-danger text-danger hover:border-danger" onClick={() => deleteAlbum(album.name, songs.length)} disabled={deleting}>
             <Trash2 size={16} /> {deleting ? "Deleting…" : "Permanently Delete"}
           </Button>}

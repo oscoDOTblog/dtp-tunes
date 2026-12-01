@@ -4,17 +4,41 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.config import get_settings
 from app.repositories import catalog as catalog_repo
+from app.repositories import ingest_jobs as ingest_jobs_repo
 from app.repositories import scan_jobs as scan_jobs_repo
+from app.services.ingest import safe_name
 from app.worker.artwork import save_album_cover
 from app.worker.tags import ExtractedTags, extract_tags, find_sidecar_artwork, is_supported
 from app.services.lyrics import lyrics_fields, read_sidecar
 
 logger = logging.getLogger("dtp_tunes.worker.scanner")
+
+
+async def _link_ingest_album(db: AsyncIOMotorDatabase, scan_job: dict) -> None:
+    """Store the library album id on a finished ingest job so the queue can link to it."""
+    triggered_by = scan_job.get("triggeredBy") or ""
+    if not triggered_by.startswith("ingest:") or triggered_by == "ingest:upload":
+        return
+    ingest_job_id = triggered_by.split(":", 1)[1]
+    job = await ingest_jobs_repo.get(db, ingest_job_id)
+    if not job or job.get("status") != "completed" or job.get("albumId"):
+        return
+    album = job.get("album") or {}
+    prefix = (
+        f"{safe_name(album.get('artist') or 'Unknown Artist', 'Unknown Artist')}/"
+        f"{safe_name(album.get('title') or 'Unknown Album', 'Unknown Album')}/"
+    )
+    song = await db.songs.find_one(
+        {"path": {"$regex": "^" + re.escape(prefix)}}, {"albumId": 1},
+    )
+    if song and song.get("albumId"):
+        await ingest_jobs_repo.update(db, ingest_job_id, albumId=str(song["albumId"]))
 
 
 def _cover_needs_refresh(album_doc: dict) -> bool:
@@ -84,6 +108,9 @@ async def run_scan_job(db: AsyncIOMotorDatabase, job_id: str, *, owner: str) -> 
             await scan_jobs_repo.update_progress(db, job_id, removedCount=len(missing_paths))
 
         await scan_jobs_repo.complete_job(db, job_id, status="completed")
+        scan_doc = await db.scanJobs.find_one({"_id": job_id}, {"triggeredBy": 1})
+        if scan_doc:
+            await _link_ingest_album(db, scan_doc)
         logger.info(
             "Scan job %s completed (seen=%s, removed=%s)",
             job_id,

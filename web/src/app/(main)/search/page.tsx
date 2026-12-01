@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Search as SearchIcon } from "lucide-react";
 import { useFetch } from "@/lib/useFetch";
 import { AlbumCard } from "@/components/music/AlbumCard";
@@ -9,38 +8,20 @@ import { ArtistCard } from "@/components/music/ArtistCard";
 import { SongRow } from "@/components/music/SongRow";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { Input } from "@/components/ui/Input";
 import type { SearchResult } from "@/lib/types";
 
 export default function SearchPage() {
   const params = useSearchParams();
-  const router = useRouter();
-  const initialQuery = params.get("q") ?? "";
-  const [query, setQuery] = useState(initialQuery);
+  const query = params.get("q") ?? "";
 
-  const path = initialQuery ? `/api/search?q=${encodeURIComponent(initialQuery)}` : null;
-  const { data, isLoading, error, refetch } = useFetch<SearchResult>(path, [initialQuery]);
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-  }
+  // Results are driven by the URL's ?q= — the TopBar search input keeps it
+  // in sync, including live as you type while already on this page.
+  const path = query ? `/api/search?q=${encodeURIComponent(query)}` : null;
+  const { data, isLoading, error, refetch } = useFetch<SearchResult>(path, [query]);
 
   return (
     <div className="flex flex-col gap-8 p-6 pb-32">
-      <form onSubmit={handleSubmit} className="max-w-md">
-        <div className="relative">
-          <SearchIcon size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search artists, albums, songs"
-            className="pl-10"
-          />
-        </div>
-      </form>
-
-      {!initialQuery && <EmptyState icon={<SearchIcon size={40} />} title="Search your library" description="Find artists, albums, and songs." />}
+      {!query && <EmptyState icon={<SearchIcon size={40} />} title="Search your library" description="Find artists, albums, and songs." />}
 
       {isLoading && <p className="text-sm text-fg-secondary">Searching…</p>}
       {error && <ErrorState message={error} onRetry={refetch} />}
@@ -81,7 +62,7 @@ export default function SearchPage() {
           )}
 
           {data.artists.length === 0 && data.albums.length === 0 && data.songs.length === 0 && (
-            <EmptyState title="No results" description={`Nothing matched "${initialQuery}".`} />
+            <EmptyState title="No results" description={`Nothing matched "${query}".`} />
           )}
         </>
       )}

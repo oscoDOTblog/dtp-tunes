@@ -41,7 +41,11 @@ async def list_playlists_for_user(
     cursor = db.playlists.find({"$or": [{"ownerId": user_id}, {"public": True}]})
     if sort == "recent":
         return await cursor.sort("updatedAt", -1).to_list(length=10000)
-    return await cursor.sort("name", 1).to_list(length=10000)
+    # Case-insensitive alphabetical order; Mongo's default codepoint sort
+    # would group all uppercase names before lowercase ones.
+    docs = await cursor.to_list(length=10000)
+    docs.sort(key=lambda doc: ((doc.get("name") or "").casefold(), doc.get("_id") or ""))
+    return docs
 
 
 async def update_playlist_meta(

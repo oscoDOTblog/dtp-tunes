@@ -111,6 +111,7 @@ export interface IngestJob {
   error?: string | null;
   scanError?: string | null;
   retryCount: number;
+  albumId?: string | null;
   tracks: { id: number; title: string }[];
   createdAt: string;
 }

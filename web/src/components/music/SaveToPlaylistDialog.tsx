@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Loader2, Plus, X } from "lucide-react";
 import { useFetch } from "@/lib/useFetch";
 import { api, ApiError } from "@/lib/api";
@@ -26,8 +26,23 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
   const toast = useToast();
   const bumpPlaylists = usePlaylistsRefresh((s) => s.bump);
   const { data: playlists, isLoading, error, refetch } = useFetch<Playlist[]>(
-    open ? `/api/playlists?sort=recent${song ? `&songId=${encodeURIComponent(song.id)}` : ""}` : null
+    open ? `/api/playlists?sort=name${song ? `&songId=${encodeURIComponent(song.id)}` : ""}` : null
   );
+
+  // Alphabetical order from the server, with the single most recently
+  // updated playlist pinned on top as the likely pick.
+  const orderedPlaylists = useMemo(() => {
+    if (!playlists || playlists.length < 2) return playlists ?? [];
+    const mostRecentIndex = playlists.reduce(
+      (best, playlist, index) =>
+        new Date(playlist.updatedAt) > new Date(playlists[best].updatedAt) ? index : best,
+      0,
+    );
+    if (mostRecentIndex === 0) return playlists;
+    const copy = [...playlists];
+    const [pinned] = copy.splice(mostRecentIndex, 1);
+    return [pinned, ...copy];
+  }, [playlists]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -120,7 +135,8 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
           )}
 
           <div className="flex flex-col gap-1">
-            {(playlists ?? []).map((playlist) => {
+            {orderedPlaylists.map((playlist, index) => {
+              const isPinnedRecent = orderedPlaylists.length > 1 && index === 0;
               const isBusy = busyId === playlist.id;
               const disabled = Boolean(playlist.containsSong) || busyId !== null;
               return (
@@ -139,7 +155,14 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
                 >
                   <PlaylistCover coverArtIds={playlist.coverArtIds} size="md" alt={playlist.name} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-fg-primary">{playlist.name}</p>
+                    <p className="flex items-center gap-2 truncate text-sm font-medium text-fg-primary">
+                      <span className="truncate">{playlist.name}</span>
+                      {isPinnedRecent && (
+                        <span className="flex-shrink-0 rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                          Recent
+                        </span>
+                      )}
+                    </p>
                     <p className="truncate text-xs text-fg-muted">
                       {isBusy
                         ? "Adding…"

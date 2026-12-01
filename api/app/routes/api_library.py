@@ -118,10 +118,11 @@ async def list_albums(
     sort: str = Query("name", pattern="^(name|recent|year)$"),
     skip: int = Query(0, ge=0),
     limit: int = Query(60, ge=1, le=200),
+    q: str | None = Query(None, max_length=300),
     db: AsyncIOMotorDatabase = Depends(get_db),
     _: dict = Depends(require_user),
 ) -> list[AlbumOut]:
-    albums = await catalog_repo.list_albums(db, skip=skip, limit=limit, sort=sort)
+    albums = await catalog_repo.list_albums(db, skip=skip, limit=limit, sort=sort, q=q)
     return [album_out(a) for a in albums]
 
 

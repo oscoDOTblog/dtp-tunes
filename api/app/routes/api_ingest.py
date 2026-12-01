@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
+import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from PIL import Image
@@ -151,12 +152,27 @@ async def metadata(payload: MetadataInput, _: dict = Depends(require_admin)) -> 
         raise HTTPException(status_code=504, detail="Metadata lookup timed out") from exc
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=502, detail="Invalid metadata response") from exc
+    thumbnail_base64 = await _thumbnail_base64(data.get("thumbnail"))
     return {
         "title": data.get("title") or data.get("playlist_title") or "",
         "artist": data.get("uploader") or data.get("channel") or data.get("creator") or "",
         "year": str(data.get("release_year") or data.get("upload_date") or "")[:4],
         "thumbnailUrl": data.get("thumbnail"),
+        "thumbnailBase64": thumbnail_base64,
     }
+
+
+async def _thumbnail_base64(thumbnail_url: str | None) -> str | None:
+    """Fetch the source thumbnail so the browser can preview it without CORS issues."""
+    if not thumbnail_url:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+            response = await client.get(thumbnail_url)
+            response.raise_for_status()
+        return base64.b64encode(_validate_cover(response.content)).decode()
+    except Exception:
+        return None
 
 
 @router.post("/jobs")
@@ -272,6 +288,25 @@ async def clear_finished(db: AsyncIOMotorDatabase = Depends(get_db), _: dict = D
     for job in finished:
         cleanup_job(job["_id"])
     return {"removed": result.deleted_count}
+
+
+@router.post("/jobs/clear")
+async def clear_all_jobs(db: AsyncIOMotorDatabase = Depends(get_db), _: dict = Depends(require_admin)) -> dict:
+    """Clear every job: delete finished ones, cancel queued ones, request cancellation of running ones."""
+    removed = 0
+    async for job in db.ingestJobs.find({}, {"_id": 1, "status": 1}):
+        job_id = job["_id"]
+        status = job["status"]
+        if status in ingest_jobs.TERMINAL:
+            await db.ingestJobs.delete_one({"_id": job_id})
+            cleanup_job(job_id)
+            removed += 1
+        elif status in {"queued", "readyForReview"}:
+            await ingest_jobs.update(db, job_id, status="cancelled", finishedAt=utcnow())
+            cleanup_job(job_id)
+        elif status == "downloading":
+            await ingest_jobs.update(db, job_id, cancelRequested=True)
+    return {"removed": removed}
 
 
 @router.post("/upload")

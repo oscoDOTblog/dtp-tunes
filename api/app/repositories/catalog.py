@@ -182,10 +182,18 @@ async def list_albums(
     skip: int = 0,
     limit: int = 500,
     sort: str = "name",
+    q: str | None = None,
 ) -> list[dict]:
     query: dict = {}
     if artist_id:
         query["artistId"] = artist_id
+    if q and q.strip():
+        # Match the same fields the album picker shows: album name and artist.
+        pattern = {"$regex": re.escape(normalize(q)), "$options": "i"}
+        query["$or"] = [
+            {"normalizedName": pattern},
+            {"artistName": {"$regex": re.escape(q.strip()), "$options": "i"}},
+        ]
     sort_spec = {
         "recent": [("createdAt", -1), ("normalizedName", 1)],
         "year": [("year", -1), ("normalizedName", 1)],
