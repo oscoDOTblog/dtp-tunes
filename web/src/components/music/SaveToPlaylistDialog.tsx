@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Loader2, Plus, Search, X } from "lucide-react";
 import { useFetch } from "@/lib/useFetch";
 import { api, ApiError } from "@/lib/api";
@@ -52,14 +52,21 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
     return orderedPlaylists.length > 1 && recent ? recent.id : null;
   }, [orderedPlaylists]);
 
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingBusy, setCreatingBusy] = useState(false);
+
+  // Clear a stale search query when the dialog closes. Render-time
+  // adjustment pattern (react.dev "you might not need an effect") — the
+  // guarded setState-during-render is the recommended alternative to a
+  // setState-in-effect here.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (!open) setQuery("");
+  }
   const filteredPlaylists = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return orderedPlaylists;
@@ -157,6 +164,9 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
                 placeholder="Search playlists…"
                 aria-label="Search playlists"
                 className="pr-9 pl-10"
+                // Focus on open for immediate typing; skip touch devices so
+                // the on-screen keyboard doesn't cover the sheet.
+                autoFocus={typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches}
               />
               {query && (
                 <button
