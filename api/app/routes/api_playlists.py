@@ -46,8 +46,13 @@ def _playlist_out(
     if songs_by_id is not None:
         covers = _cover_art_ids_for_songs(songs_by_id, song_ids)
     contains: bool | None = None
+    song_index: int | None = None
     if check_song_id is not None:
-        contains = check_song_id in song_ids
+        try:
+            song_index = song_ids.index(check_song_id)
+        except ValueError:
+            song_index = None
+        contains = song_index is not None
     return PlaylistOut(
         id=doc["_id"],
         ownerId=doc["ownerId"],
@@ -60,6 +65,7 @@ def _playlist_out(
         updatedAt=doc["updatedAt"],
         coverArtIds=covers,
         containsSong=contains,
+        songIndex=song_index,
     )
 
 
