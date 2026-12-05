@@ -135,6 +135,18 @@ Full checklist, networking, troubleshooting, and rollback:
 For Add Music deployment and the `rath` library ACLs, see
 [`docs/INGEST_DEPLOYMENT.md`](docs/INGEST_DEPLOYMENT.md).
 
+### Automated deployments (hybrid CI + cron)
+
+Production updates happen automatically: every push to `main` runs
+**DTP Tunes CI** (`.github/workflows/ci.yml` — backend tests, web typecheck and
+build), and an Ubuntu cron job in the
+[oscoDOTblog/forest-house-k4](https://github.com/oscoDOTblog/forest-house-k4)
+automation repo checks every five minutes, deploys the latest remote `main`
+SHA only after a successful CI run for that exact commit, and reuses
+`make prod-deploy`. Setup, troubleshooting, and pausing instructions live in
+that repo's `docs/DTP_TUNES_CRON.md`; manual `make prod-deploy` still works
+and is unaffected. See [`docs/DEPLOYMENT_AUTOMATION.md`](docs/DEPLOYMENT_AUTOMATION.md).
+
 ## Local development (without Docker)
 
 Backend:
