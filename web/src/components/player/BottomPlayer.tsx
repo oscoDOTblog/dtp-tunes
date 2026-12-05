@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -48,6 +48,30 @@ export function BottomPlayer() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [starred, setStarred] = useState(false);
+
+  // Spacebar toggles play/pause app-wide (like YouTube/Spotify) as long as
+  // the user isn't typing in a form field. Mounted here because BottomPlayer
+  // is always present; the store's togglePlay is a no-op with an empty queue.
+  useEffect(() => {
+    function isTypingTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false;
+      return (
+        target.isContentEditable ||
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      );
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.code !== "Space" && event.key !== " ") return;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.isComposing || isTypingTarget(event.target)) return;
+      event.preventDefault(); // don't scroll the page
+      togglePlay();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [togglePlay]);
 
   async function toggleStar() {
     if (!currentSong) return;
