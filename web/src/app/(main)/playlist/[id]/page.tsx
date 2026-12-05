@@ -61,12 +61,12 @@ function PlaylistSongs({
   playlistId,
   songs,
   onOrderSaved,
-  onSongsChanged,
+  onSongRemoved,
 }: {
   playlistId: string;
   songs: Song[];
   onOrderSaved: (songs: Song[]) => void;
-  onSongsChanged: () => void;
+  onSongRemoved: (song: Song) => void;
 }) {
   const toast = useToast();
   const [entries, setEntries] = useState<PlaylistSongEntry[]>(() =>
@@ -208,12 +208,19 @@ function PlaylistSongs({
   }
 
   async function removeSong(index: number) {
+    const entry = entries[index];
+    if (!entry || removingIndex !== null) return;
+    const snapshot = entries;
     setRemovingIndex(index);
+    // Optimistic: drop the row immediately (the FLIP effect settles the
+    // remaining rows) and reconcile with the server in the background.
+    setEntries((current) => current.filter((_, i) => i !== index));
     try {
       await api.patch(`/api/playlists/${playlistId}`, { songIndexesToRemove: [index] });
-      toast.success("Removed from playlist");
-      onSongsChanged();
+      onSongRemoved(entry.song);
+      setAnnouncement(`Removed ${entry.song.title}.`);
     } catch (err) {
+      setEntries(snapshot); // put the row back where it was
       toast.error(err instanceof ApiError ? err.message : "Failed to remove song");
     } finally {
       setRemovingIndex(null);
@@ -281,6 +288,15 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  // Live header counts, updated optimistically as songs are removed. A full
+  // refetch here would bump playlist.updatedAt and remount the whole song
+  // list via its React key, so removals stay client-side instead.
+  const [liveMeta, setLiveMeta] = useState<{ songCount: number; duration: number } | null>(null);
+  const [prevData, setPrevData] = useState(data);
+  if (prevData !== data) {
+    setPrevData(data);
+    setLiveMeta(null);
+  }
 
   const mutating = saving || deleting;
 
@@ -335,6 +351,8 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
   if (error || !data) return <ErrorState message={error ?? "Playlist not found"} onRetry={refetch} />;
 
   const { playlist, songs } = data;
+  const shownSongCount = liveMeta ? liveMeta.songCount : songs.length;
+  const shownDuration = liveMeta ? liveMeta.duration : playlist.duration;
 
   return (
     <div className="flex flex-col gap-8 px-4 py-5 sm:p-6 pb-10 sm:pb-32">
@@ -354,10 +372,10 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
             <h1 className="text-3xl font-bold text-fg-primary sm:text-4xl">{playlist.name}</h1>
           )}
           <p className="text-sm text-fg-secondary">
-            {playlist.songCount} songs · {formatAlbumDuration(playlist.duration)}
+            {shownSongCount} {shownSongCount === 1 ? "song" : "songs"} · {formatAlbumDuration(shownDuration)}
           </p>
           <div className="flex items-center gap-2">
-            <Button onClick={() => playQueue(playbackSongsRef.current ?? songs, 0)} disabled={songs.length === 0}>
+            <Button onClick={() => playQueue(playbackSongsRef.current ?? songs, 0)} disabled={shownSongCount === 0}>
               <Play size={16} fill="currentColor" /> Play
             </Button>
             <Button
@@ -374,7 +392,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
             <Button
               variant="secondary"
               size="sm"
-              disabled={songs.length === 0 || mutating || downloading}
+              disabled={shownSongCount === 0 || mutating || downloading}
               onClick={downloadPlaylistZip}
             >
               {downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
@@ -388,7 +406,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
         </div>
       </div>
 
-      {songs.length === 0 ? (
+      {shownSongCount === 0 ? (
         <EmptyState title="This playlist is empty" description="Add songs from any album or search result." />
       ) : (
         <PlaylistSongs
@@ -396,7 +414,14 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
           playlistId={id}
           songs={songs}
           onOrderSaved={(orderedSongs) => { playbackSongsRef.current = orderedSongs; bumpPlaylists(); }}
-          onSongsChanged={() => { refetch(); bumpPlaylists(); }}
+          onSongRemoved={(song) => {
+            playbackSongsRef.current = (playbackSongsRef.current ?? songs).filter((item) => item !== song);
+            setLiveMeta((prev) => ({
+              songCount: Math.max(0, (prev?.songCount ?? songs.length) - 1),
+              duration: Math.max(0, (prev?.duration ?? playlist.duration) - song.duration),
+            }));
+            bumpPlaylists();
+          }}
         />
       )}
     </div>
