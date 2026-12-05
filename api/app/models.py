@@ -147,6 +147,7 @@ class PlaylistOut(CamelModel):
     updatedAt: datetime
     coverArtIds: list[str] = Field(default_factory=list)
     containsSong: bool | None = None
+    songIndex: int | None = None
 
 
 class PlaylistCreate(CamelModel):
