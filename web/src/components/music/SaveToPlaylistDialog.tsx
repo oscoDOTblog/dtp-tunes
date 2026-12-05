@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Plus, Search, X } from "lucide-react";
 import { useFetch } from "@/lib/useFetch";
 import { api, ApiError } from "@/lib/api";
@@ -57,16 +57,33 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingBusy, setCreatingBusy] = useState(false);
+  // A playlist armed for removal: double-click arms it, the next click confirms.
+  const [armedRemoveId, setArmedRemoveId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const removingRef = useRef(false);
 
-  // Clear a stale search query when the dialog closes. Render-time
-  // adjustment pattern (react.dev "you might not need an effect") — the
-  // guarded setState-during-render is the recommended alternative to a
+  // Clear a stale search query / pending removal arm when the dialog closes.
+  // Render-time adjustment pattern (react.dev "you might not need an effect") —
+  // the guarded setState-during-render is the recommended alternative to a
   // setState-in-effect here.
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
     setPrevOpen(open);
-    if (!open) setQuery("");
+    if (!open) {
+      setQuery("");
+      setArmedRemoveId(null);
+    }
   }
+
+  // Escape cancels an armed removal.
+  useEffect(() => {
+    if (!armedRemoveId) return;
+    function disarm(event: KeyboardEvent) {
+      if (event.key === "Escape") setArmedRemoveId(null);
+    }
+    window.addEventListener("keydown", disarm);
+    return () => window.removeEventListener("keydown", disarm);
+  }, [armedRemoveId]);
   const filteredPlaylists = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return orderedPlaylists;
@@ -97,6 +114,30 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
       refetch();
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function removeFromPlaylist(playlist: Playlist) {
+    if (removingRef.current) return;
+    if (playlist.songIndex == null) {
+      toast.error("Playlist data is out of date — reopen and try again");
+      refetch();
+      return;
+    }
+    removingRef.current = true;
+    setRemovingId(playlist.id);
+    try {
+      await api.patch(`/api/playlists/${playlist.id}`, { songIndexesToRemove: [playlist.songIndex] });
+      bumpPlaylists();
+      toast.success(`Removed from “${playlist.name}”`);
+      setArmedRemoveId(null);
+      await refetch();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Failed to remove from playlist");
+      refetch();
+    } finally {
+      removingRef.current = false;
+      setRemovingId(null);
     }
   }
 
@@ -195,20 +236,40 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
           <div className="flex flex-col gap-1">
             {filteredPlaylists.map((playlist) => {
               const isPinnedRecent = playlist.id === recentPlaylistId;
-              const isBusy = busyId === playlist.id;
-              const disabled = Boolean(playlist.containsSong) || busyId !== null;
+              const isAdded = Boolean(playlist.containsSong);
+              const isArmed = isAdded && armedRemoveId === playlist.id;
+              const isBusy = busyId === playlist.id || removingId === playlist.id;
+              const anyBusy = busyId !== null || removingId !== null;
+              const disabled = anyBusy;
               return (
                 <button
                   key={playlist.id}
                   type="button"
                   disabled={disabled}
-                  onClick={() => addToPlaylist(playlist)}
+                  onClick={() => {
+                    if (isAdded) {
+                      if (isArmed) void removeFromPlaylist(playlist);
+                      return;
+                    }
+                    setArmedRemoveId(null);
+                    void addToPlaylist(playlist);
+                  }}
+                  onDoubleClick={() => {
+                    if (isAdded && !isArmed) setArmedRemoveId(playlist.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!isAdded || (event.key !== "Delete" && event.key !== "Backspace")) return;
+                    event.preventDefault();
+                    if (isArmed) void removeFromPlaylist(playlist);
+                    else setArmedRemoveId(playlist.id);
+                  }}
+                  title={isAdded && !isArmed ? "Double-click to remove" : undefined}
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors",
-                    playlist.containsSong && "cursor-not-allowed opacity-55",
-                    !playlist.containsSong && !isBusy && "hover:bg-bg-hover",
-                    busyId !== null && !isBusy && "opacity-55",
-                    isBusy && "bg-bg-hover"
+                    isAdded && "touch-manipulation",
+                    isArmed ? "bg-danger/10 ring-1 ring-danger/40" : "hover:bg-bg-hover",
+                    disabled && !isBusy && "opacity-55",
+                    isBusy && !isArmed && "bg-bg-hover"
                   )}
                 >
                   <PlaylistCover coverArtIds={playlist.coverArtIds} size="md" alt={playlist.name} />
@@ -221,16 +282,25 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
                         </span>
                       )}
                     </p>
-                    <p className="truncate text-xs text-fg-muted">
+                    <p className={cn("truncate text-xs", isArmed ? "text-danger" : "text-fg-muted")}>
                       {isBusy
-                        ? "Adding…"
-                        : playlist.containsSong
-                          ? "Already added"
-                          : `${playlist.songCount} ${playlist.songCount === 1 ? "song" : "songs"}`}
+                        ? removingId === playlist.id
+                          ? "Removing…"
+                          : "Adding…"
+                        : isArmed
+                          ? "Click again to remove"
+                          : isAdded
+                            ? "Already added"
+                            : `${playlist.songCount} ${playlist.songCount === 1 ? "song" : "songs"}`}
                     </p>
                   </div>
                   {isBusy && <Loader2 size={16} className="flex-shrink-0 animate-spin text-accent" />}
-                  {!isBusy && playlist.containsSong && <Check size={16} className="flex-shrink-0 text-accent" />}
+                  {!isBusy && isArmed && (
+                    <span className="flex-shrink-0 rounded-full bg-danger px-2.5 py-1 text-xs font-semibold text-white">
+                      Remove
+                    </span>
+                  )}
+                  {!isBusy && isAdded && !isArmed && <Check size={16} className="flex-shrink-0 text-accent" />}
                 </button>
               );
             })}
