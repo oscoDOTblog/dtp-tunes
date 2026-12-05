@@ -1,0 +1,34 @@
+name: Repair frontend lockfile
+on:
+  push:
+    branches: [fix/frontend-lockfile-ci]
+permissions:
+  contents: write
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/fix/frontend-lockfile-ci'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regenerate and verify lockfile
+        working-directory: web
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci
+      - name: Commit regenerated lockfile to repair branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Synchronize frontend npm lockfile"
+            git push origin HEAD:fix/frontend-lockfile-ci
+          fi
+      - name: Typecheck and build
+        working-directory: web
+        run: |
+          npm run typecheck
+          npm run build
