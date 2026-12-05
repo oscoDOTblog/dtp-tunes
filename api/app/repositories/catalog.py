@@ -371,9 +371,14 @@ async def search_catalog(db: AsyncIOMotorDatabase, query: str, *, artist_limit: 
     return {"artists": artists, "albums": albums, "songs": songs}
 
 
-async def all_song_paths(db: AsyncIOMotorDatabase) -> set[str]:
-    cursor = db.songs.find({}, {"path": 1})
-    return {doc["path"] async for doc in cursor}
+async def song_scan_index(db: AsyncIOMotorDatabase) -> dict[str, dict]:
+    """Path-keyed scan fingerprints (mtime/size/album/lyrics) so the scanner can
+    skip unchanged files without a Mongo read per file."""
+    cursor = db.songs.find(
+        {},
+        {"path": 1, "fileMtime": 1, "fileSize": 1, "albumId": 1, "lyricsMtimeNs": 1, "lyricsFileSize": 1},
+    )
+    return {doc["path"]: doc async for doc in cursor}
 
 
 async def delete_songs_by_paths(db: AsyncIOMotorDatabase, paths: list[str]) -> list[dict]:
