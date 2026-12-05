@@ -69,6 +69,7 @@ export interface Playlist {
   updatedAt: string;
   coverArtIds?: string[];
   containsSong?: boolean | null;
+  songIndex?: number | null;
 }
 
 export interface SearchResult {
