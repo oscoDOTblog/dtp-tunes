@@ -37,6 +37,18 @@ def test_track_filename_without_track_number():
     assert media.track_filename("Song", None, "mp3", set()) == "Song.mp3"
 
 
+def test_playlist_track_filename_prefixes_artist_and_dedupes():
+    seen: set[str] = set()
+    first = media.playlist_track_filename("Aimee", "Sunset", "flac", seen)
+    duplicate = media.playlist_track_filename("Aimee", "Sunset", "flac", seen)
+    other_artist = media.playlist_track_filename("Noor", "Sunset", "flac", seen)
+    no_artist = media.playlist_track_filename(None, "Sunset", "flac", seen)
+    assert first == "Aimee - Sunset.flac"
+    assert duplicate == "Aimee - Sunset (2).flac"
+    assert other_artist == "Noor - Sunset.flac"
+    assert no_artist == "Sunset.flac"
+
+
 def _fake_request() -> Request:
     scope = {"type": "http", "method": "GET", "headers": [], "query_string": b""}
     return Request(scope)

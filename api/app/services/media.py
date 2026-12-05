@@ -93,6 +93,16 @@ def track_filename(title: str, track: int | None, suffix: str, seen: set[str]) -
     return candidate
 
 
+def playlist_track_filename(artist: str | None, title: str, suffix: str, seen: set[str]) -> str:
+    """Unique filename for one track inside a playlist zip ("Artist - Title.ext").
+
+    Playlists mix albums, so the artist is prefixed to keep same-titled
+    tracks from different albums distinguishable and dedupe the rest.
+    """
+    stem = f"{artist} - {title}" if artist else title
+    return track_filename(stem, None, suffix, seen)
+
+
 async def build_album_zip(track_paths: list[tuple[str, str]]) -> str:
     """Zip absolute track paths (paired with in-zip names) into a temp file.
 
