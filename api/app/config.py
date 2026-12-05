@@ -1,4 +1,5 @@
 from functools import lru_cache
+from datetime import datetime
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,13 @@ class Settings(BaseSettings):
     music_folder_id: str = "1"
 
     scan_interval_seconds: int = 300
+    # On-disk MongoDB metadata backups (see app/services/backup.py).
+    backup_path: str = "/backups"
+    backup_interval_hours: int = 24
+    backup_keep: int = 14
+    # Optional fixed daily run time "HH:MM" in container time (usually UTC),
+    # e.g. "03:00". When unset, backups run every backup_interval_hours.
+    backup_at: str | None = None
     ffmpeg_max_concurrent: int = 2
     # How long a transcode request waits for a free FFmpeg slot before the
     # server fails fast with 503 (so clients show an error instead of
@@ -48,6 +56,17 @@ class Settings(BaseSettings):
     apple_music_default_storefront: str = "us"
     google_oauth_client_id: str | None = None
     google_oauth_client_secret: str | None = None
+
+    @field_validator("backup_at")
+    @classmethod
+    def backup_time_format(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        try:
+            datetime.strptime(value, "%H:%M")
+        except ValueError as exc:
+            raise ValueError("BACKUP_AT must be HH:MM (e.g. 03:00)") from exc
+        return value
 
     @field_validator("app_encryption_key")
     @classmethod

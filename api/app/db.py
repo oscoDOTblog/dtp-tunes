@@ -34,6 +34,10 @@ class PrefixedDatabase:
     def __getitem__(self, name: str) -> AsyncIOMotorCollection:
         return self._database[f"{self._prefix}{name}"]
 
+    async def collection_names(self) -> list[str]:
+        """All collection names in the underlying database (unprefixed view)."""
+        return await self._database.list_collection_names()
+
 
 def get_client() -> AsyncIOMotorClient:
     global _client

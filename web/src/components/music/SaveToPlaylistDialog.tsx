@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Check, Loader2, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Loader2, Plus, Search, X } from "lucide-react";
 import { useFetch } from "@/lib/useFetch";
 import { api, ApiError } from "@/lib/api";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -29,24 +29,42 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
     open ? `/api/playlists?sort=name${song ? `&songId=${encodeURIComponent(song.id)}` : ""}` : null
   );
 
-  // Alphabetical order from the server, with the single most recently
-  // updated playlist pinned on top as the likely pick.
+  // Grouped order: playlists that already contain the song first (A-Z,
+  // from the server), then the most recently updated playlist as the
+  // likely pick, then the rest (A-Z).
   const orderedPlaylists = useMemo(() => {
-    if (!playlists || playlists.length < 2) return playlists ?? [];
-    const mostRecentIndex = playlists.reduce(
-      (best, playlist, index) =>
-        new Date(playlist.updatedAt) > new Date(playlists[best].updatedAt) ? index : best,
-      0,
-    );
-    if (mostRecentIndex === 0) return playlists;
-    const copy = [...playlists];
-    const [pinned] = copy.splice(mostRecentIndex, 1);
-    return [pinned, ...copy];
+    if (!playlists) return [];
+    const withSong = playlists.filter((playlist) => playlist.containsSong);
+    const withoutSong = playlists.filter((playlist) => !playlist.containsSong);
+    let recent: Playlist | null = null;
+    if (playlists.length > 1 && withoutSong.length > 0) {
+      recent = withoutSong.reduce(
+        (best, playlist) =>
+          new Date(playlist.updatedAt) > new Date(best.updatedAt) ? playlist : best,
+        withoutSong[0],
+      );
+    }
+    const rest = recent ? withoutSong.filter((playlist) => playlist !== recent) : withoutSong;
+    return [...withSong, ...(recent ? [recent] : []), ...rest];
   }, [playlists]);
+  const recentPlaylistId = useMemo(() => {
+    const recent = orderedPlaylists.find((playlist) => !playlist.containsSong);
+    return orderedPlaylists.length > 1 && recent ? recent.id : null;
+  }, [orderedPlaylists]);
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingBusy, setCreatingBusy] = useState(false);
+  const filteredPlaylists = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return orderedPlaylists;
+    return orderedPlaylists.filter((playlist) => playlist.name.toLowerCase().includes(needle));
+  }, [orderedPlaylists, query]);
 
   if (!open) return null;
 
@@ -127,6 +145,32 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
             Adding <span className="text-fg-primary">{isAlbum ? `${selectedSongs.length} tracks` : selectedSongs[0]?.title}</span>
           </p>
 
+          {(playlists?.length ?? 0) > 0 && (
+            <div className="relative mb-4">
+              <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" aria-hidden />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setQuery("");
+                }}
+                placeholder="Search playlists…"
+                aria-label="Search playlists"
+                className="pr-9 pl-10"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg-primary"
+                  aria-label="Clear search"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+          )}
+
           {isLoading && <p className="text-sm text-fg-muted">Loading playlists…</p>}
           {error && <p className="text-sm text-danger">{error}</p>}
 
@@ -134,9 +178,13 @@ export function SaveToPlaylistDialog({ song, songs, open, onClose }: SaveToPlayl
             <p className="mb-4 text-sm text-fg-muted">No playlists yet — create one below.</p>
           )}
 
+          {!isLoading && !error && (playlists?.length ?? 0) > 0 && filteredPlaylists.length === 0 && (
+            <p className="mb-4 text-sm text-fg-muted">No playlists match “{query.trim()}”.</p>
+          )}
+
           <div className="flex flex-col gap-1">
-            {orderedPlaylists.map((playlist, index) => {
-              const isPinnedRecent = orderedPlaylists.length > 1 && index === 0;
+            {filteredPlaylists.map((playlist) => {
+              const isPinnedRecent = playlist.id === recentPlaylistId;
               const isBusy = busyId === playlist.id;
               const disabled = Boolean(playlist.containsSong) || busyId !== null;
               return (

@@ -135,6 +135,31 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  backup:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    user: "${PUID:-1001}:${PGID:-1001}"
+    command: ["python", "-m", "app.worker.backup"]
+    env_file:
+      - .env
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      backup-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backup-init:
+    image: busybox:1.37
+    user: "0:0"
+    command: ["sh", "-c", "mkdir -p /backups && chown ${PUID:-1001}:${PGID:-1001} /backups"]
+    volumes:
+      - ./backups:/backups
+    restart: "no"
+
   ingest-init:
     image: busybox:1.37
     user: "0:0"

@@ -36,6 +36,7 @@ music/*
 !music/.gitkeep
 !music/README.md
 mongodb-data/
+backups/
 
 # Logs / coverage
 *.log
