@@ -288,6 +288,7 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   // Live header counts, updated optimistically as songs are removed. A full
   // refetch here would bump playlist.updatedAt and remount the whole song
   // list via its React key, so removals stay client-side instead.
@@ -304,8 +305,9 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
     const detail = data;
     if (!detail) return;
     setDownloading(true);
+    setDownloadProgress(null);
     try {
-      await downloadFile(playlistDownloadUrl(id), `${detail.playlist.name}.zip`);
+      await downloadFile(playlistDownloadUrl(id), `${detail.playlist.name}.zip`, setDownloadProgress);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Download failed");
     } finally {
@@ -396,7 +398,11 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
               onClick={downloadPlaylistZip}
             >
               {downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-              {downloading ? "Zipping…" : "Download"}
+              {downloading
+                ? downloadProgress === null
+                  ? "Zipping…"
+                  : `Zipping ${Math.round(downloadProgress * 100)}%`
+                : "Download"}
             </Button>
             <Button variant="secondary" size="sm" onClick={deletePlaylist} disabled={mutating}>
               {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}

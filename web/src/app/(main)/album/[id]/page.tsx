@@ -32,6 +32,7 @@ export default function AlbumPage({ params }: { params: Promise<{ id: string }> 
   const playQueue = usePlayerStore((s) => s.playQueue);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   async function toggleStar(song: Song) {
@@ -42,8 +43,9 @@ export default function AlbumPage({ params }: { params: Promise<{ id: string }> 
 
   async function downloadAlbum(name: string) {
     setDownloading(true);
+    setDownloadProgress(null);
     try {
-      await downloadFile(albumDownloadUrl(id), `${name}.zip`);
+      await downloadFile(albumDownloadUrl(id), `${name}.zip`, setDownloadProgress);
     } catch {
       toast.error("Failed to download album");
     } finally {
@@ -98,7 +100,12 @@ export default function AlbumPage({ params }: { params: Promise<{ id: string }> 
           <Button onClick={() => playQueue(songs, 0)}><Play size={16} fill="currentColor" /> Play</Button>
           <Button variant="secondary" onClick={() => setPlaylistOpen(true)}><ListPlus size={16} /> Add to playlist</Button>
           <Button variant="secondary" onClick={() => downloadAlbum(album.name)} disabled={downloading}>
-            <Download size={16} /> {downloading ? "Downloading…" : "Download"}
+            <Download size={16} />
+            {downloading
+              ? downloadProgress === null
+                ? "Downloading…"
+                : `Downloading ${Math.round(downloadProgress * 100)}%`
+              : "Download"}
           </Button>
           {user?.role === "admin" && (
             <Button variant="secondary" onClick={() => router.push(`/admin/metadata?album=${album.id}`)}>

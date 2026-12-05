@@ -113,13 +113,40 @@ export function playlistDownloadUrl(playlistId: string): string {
  * temporary blob object URL. A plain <a href> won't carry the session the
  * same way across origins, and the blob + download attribute forces the
  * browser's save dialog instead of inline playback.
+ *
+ * With onProgress, the body is streamed instead of buffered blindly: the
+ * callback receives the received fraction (0..1) whenever Content-Length
+ * is known (the zip endpoints set it), or null when it isn't, and 1 once
+ * the body is complete.
  */
-export async function downloadFile(url: string, filename: string): Promise<void> {
+export async function downloadFile(
+  url: string,
+  filename: string,
+  onProgress?: (fraction: number | null) => void,
+): Promise<void> {
   const response = await fetch(url, { credentials: "include" });
   if (!response.ok) {
     throw new ApiError(response.status, `Download failed: ${response.statusText}`);
   }
-  const blob = await response.blob();
+  let blob: Blob;
+  if (onProgress && response.body) {
+    const total = Number(response.headers.get("Content-Length"));
+    const reader = response.body.getReader();
+    const chunks: BlobPart[] = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress(total > 0 ? Math.min(1, received / total) : null);
+    }
+    blob = new Blob(chunks, { type: response.headers.get("Content-Type") ?? "application/octet-stream" });
+  } else {
+    blob = await response.blob();
+  }
+  onProgress?.(1);
   const objectUrl = URL.createObjectURL(blob);
   try {
     const anchor = document.createElement("a");
