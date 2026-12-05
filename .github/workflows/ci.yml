@@ -1,3 +1,14 @@
+# CI for the dtp-tunes application repository.
+#
+# This is the "DTP Tunes CI" workflow (installed from the automation repo
+# oscoDOTblog/forest-house-k4, which gates Ubuntu cron deployments on it):
+# the deploy script only fast-forwards and deploys a main commit whose exact
+# SHA has a completed, successful `push` run of this workflow — do not rename
+# it or change the triggers casually.
+#
+# Checks run on PRs and pushes to main. Deployment itself does NOT happen
+# here; see docs/DEPLOYMENT_AUTOMATION.md.
+
 name: DTP Tunes CI
 
 on:
@@ -15,12 +26,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
       - name: Install dependencies
         run: python -m pip install -r api/requirements.txt
-      - name: Run backend tests
+
+      - name: Run tests
         run: cd api && python -m pytest -q
 
   frontend:
@@ -30,14 +44,15 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Production build
-        run: npm run build
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run build
