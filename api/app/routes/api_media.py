@@ -9,10 +9,12 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.deps import get_db, require_user
 from app.repositories import catalog as catalog_repo
+from app.routes.api_playlists import _get_owned_playlist
 from app.services.cover_art import render_cover_art
 from app.services.media import (
     build_album_zip,
     content_type_for,
+    playlist_track_filename,
     resolve_music_path,
     sanitize_download_filename,
     stream_file_with_range,
@@ -92,6 +94,51 @@ async def download_album(
     zip_path = await build_album_zip(entries)
     background_tasks.add_task(os.unlink, zip_path)
     zip_name = f"{sanitize_download_filename(album.get('name') or 'album', 'album')}.zip"
+    return await stream_file_with_range(request, zip_path, "application/zip", download_filename=zip_name)
+
+
+@router.get("/playlists/{playlist_id}/download")
+async def download_playlist(
+    playlist_id: str,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    user: dict = Depends(require_user),
+):
+    """Download a whole playlist as a zip of its original track files.
+
+    Files are added in playlist order, named "Artist - Title.ext" so tracks
+    from different albums stay distinguishable. Follows the playlist detail
+    access rule: owners can always download; public playlists for everyone.
+    """
+    playlist = await _get_owned_playlist(db, playlist_id, user)
+    song_ids = playlist.get("songIds", [])
+    if not song_ids:
+        raise HTTPException(status_code=404, detail="Playlist has no downloadable tracks")
+    songs_by_id = await catalog_repo.get_songs_by_ids(db, song_ids)
+    entries: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for song_id in song_ids:
+        song = songs_by_id.get(song_id)
+        if not song:
+            continue
+        try:
+            absolute_path = resolve_music_path(song["path"])
+        except HTTPException:
+            continue
+        entries.append(
+            (
+                absolute_path,
+                playlist_track_filename(
+                    song.get("artistName"), song.get("title") or "Unknown Track", song.get("suffix", ""), seen
+                ),
+            )
+        )
+    if not entries:
+        raise HTTPException(status_code=404, detail="Playlist files are unavailable")
+    zip_path = await build_album_zip(entries)
+    background_tasks.add_task(os.unlink, zip_path)
+    zip_name = f"{sanitize_download_filename(playlist.get('name') or 'playlist', 'playlist')}.zip"
     return await stream_file_with_range(request, zip_path, "application/zip", download_filename=zip_name)
 
 

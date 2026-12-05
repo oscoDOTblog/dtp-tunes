@@ -104,6 +104,10 @@ export function albumDownloadUrl(albumId: string): string {
   return `${API_BASE}/api/albums/${albumId}/download`;
 }
 
+export function playlistDownloadUrl(playlistId: string): string {
+  return `${API_BASE}/api/playlists/${playlistId}/download`;
+}
+
 /**
  * Fetch a cookie-authenticated URL and save it as a local file via a
  * temporary blob object URL. A plain <a href> won't carry the session the

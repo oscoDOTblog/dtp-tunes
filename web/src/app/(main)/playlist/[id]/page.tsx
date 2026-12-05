@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { Play, Pencil, Trash2, Loader2, GripVertical } from "lucide-react";
+import { Download, Play, Pencil, Trash2, Loader2, GripVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFetch } from "@/lib/useFetch";
 import { SongRow } from "@/components/music/SongRow";
@@ -20,7 +20,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/ToastProvider";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, downloadFile, playlistDownloadUrl } from "@/lib/api";
 import { formatAlbumDuration } from "@/lib/format";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePlaylistsRefresh } from "@/store/playlistsRefreshStore";
@@ -280,8 +280,22 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const mutating = saving || deleting;
+
+  async function downloadPlaylistZip() {
+    const detail = data;
+    if (!detail) return;
+    setDownloading(true);
+    try {
+      await downloadFile(playlistDownloadUrl(id), `${detail.playlist.name}.zip`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Download failed");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   async function saveName() {
     setSaving(true);
@@ -356,6 +370,15 @@ export default function PlaylistPage({ params }: { params: Promise<{ id: string 
               }}
             >
               <Pencil size={14} /> Rename
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={songs.length === 0 || mutating || downloading}
+              onClick={downloadPlaylistZip}
+            >
+              {downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              {downloading ? "Zipping…" : "Download"}
             </Button>
             <Button variant="secondary" size="sm" onClick={deletePlaylist} disabled={mutating}>
               {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
