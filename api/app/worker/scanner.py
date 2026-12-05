@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import time
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -18,6 +19,47 @@ from app.worker.tags import ExtractedTags, extract_tags, find_sidecar_artwork, i
 from app.services.lyrics import lyrics_fields, read_sidecar
 
 logger = logging.getLogger("dtp_tunes.worker.scanner")
+
+# Incremental-scan tuning: progress counters are batched into one Mongo $inc
+# per PROGRESS_FLUSH_FILES files (or per heartbeat), and the job lease is
+# renewed at least every HEARTBEAT_SECONDS so a slow mount can't lose it.
+HEARTBEAT_SECONDS = 30.0
+PROGRESS_FLUSH_FILES = 200
+
+
+class _ScanProgress:
+    """Batches per-file counter increments and lease renewals into periodic Mongo writes."""
+
+    def __init__(self, db: AsyncIOMotorDatabase, job_id: str, *, owner: str) -> None:
+        self._db = db
+        self._job_id = job_id
+        self._owner = owner
+        self._pending: dict[str, int] = {}
+        self._last_beat = time.monotonic()
+        self._files = 0
+
+    def add(self, **counters: int) -> None:
+        for name, value in counters.items():
+            self._pending[name] = self._pending.get(name, 0) + value
+
+    async def beat(self) -> None:
+        """Call after each file: flush counters every PROGRESS_FLUSH_FILES files
+        and renew the lease every HEARTBEAT_SECONDS."""
+        self._files += 1
+        now = time.monotonic()
+        heartbeat_due = now - self._last_beat >= HEARTBEAT_SECONDS
+        if self._pending and (heartbeat_due or self._files >= PROGRESS_FLUSH_FILES):
+            await scan_jobs_repo.update_progress(self._db, self._job_id, **self._pending)
+            self._pending = {}
+        if heartbeat_due:
+            await scan_jobs_repo.renew_lease(self._db, self._job_id, owner=self._owner)
+            self._last_beat = now
+            self._files = 0
+
+    async def flush(self) -> None:
+        if self._pending:
+            await scan_jobs_repo.update_progress(self._db, self._job_id, **self._pending)
+            self._pending = {}
 
 
 async def _link_ingest_album(db: AsyncIOMotorDatabase, scan_job: dict) -> None:
@@ -77,45 +119,94 @@ async def run_scan_job(db: AsyncIOMotorDatabase, job_id: str, *, owner: str) -> 
         await scan_jobs_repo.complete_job(db, job_id, status="failed", last_error="Music path not found")
         return
 
-    seen_paths: set[str] = set()
     logger.info("Scan job %s walking %s (owner=%s)", job_id, music_root, owner)
 
     try:
+        # One query for the whole library: per-path mtime/size fingerprints let
+        # the walk skip unchanged files with no Mongo round-trip per file.
+        index = await catalog_repo.song_scan_index(db)
+
+        seen_paths: set[str] = set()
+        progress = _ScanProgress(db, job_id, owner=owner)
+        cover_sources: dict[str, str] = {}  # albumId -> an unchanged file of that album
+        added = updated = errors = 0
+
         for absolute_path in _iter_audio_files(music_root):
             relative_path = os.path.relpath(absolute_path, music_root)
             seen_paths.add(relative_path)
             try:
-                await _scan_one_file(db, absolute_path=absolute_path, relative_path=relative_path, job_id=job_id)
+                outcome = await _scan_one_file(
+                    db,
+                    absolute_path=absolute_path,
+                    relative_path=relative_path,
+                    index=index,
+                    cover_sources=cover_sources,
+                )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Failed to scan %s: %s", relative_path, exc)
-                await scan_jobs_repo.update_progress(db, job_id, errorCount=1)
-            await scan_jobs_repo.renew_lease(db, job_id, owner=owner)
+                outcome = "error"
+            if outcome == "error":
+                progress.add(errorCount=1)
+                errors += 1
+            else:
+                progress.add(scannedCount=1)
+                if outcome == "added":
+                    progress.add(addedCount=1)
+                    added += 1
+                elif outcome == "updated":
+                    progress.add(updatedCount=1)
+                    updated += 1
+                elif outcome == "skipped":
+                    progress.add(errorCount=1)
+                    errors += 1
+            await progress.beat()
+        await progress.flush()
 
-        existing_paths = await catalog_repo.all_song_paths(db)
+        existing_paths = set(index)
         if existing_paths and not seen_paths:
             raise RuntimeError("Music folder contains no audio files. Check the library mount before scanning again.")
 
         missing_paths = list(existing_paths - seen_paths)
         deleted_songs = await catalog_repo.delete_songs_by_paths(db, missing_paths)
-        affected_albums = {s["albumId"] for s in deleted_songs if s.get("albumId")}
-        for album_id in affected_albums:
-            await catalog_repo.recount_album_songs(db, album_id)
-        await catalog_repo.delete_orphan_albums(db)
-        await catalog_repo.delete_orphan_artists(db)
-        await catalog_repo.recount_genres(db)
+
+        # Heal covers for albums only referenced by unchanged files (deduped:
+        # one album lookup per album instead of one per file).
+        for album_id, source_path in cover_sources.items():
+            album_doc = await catalog_repo.get_album(db, album_id)
+            if album_doc and _cover_needs_refresh(album_doc):
+                tags = extract_tags(source_path)
+                if tags:
+                    artwork_bytes = tags.embedded_artwork or find_sidecar_artwork(os.path.dirname(source_path))
+                    if artwork_bytes:
+                        cover_path = save_album_cover(album_doc["_id"], artwork_bytes)
+                        if cover_path:
+                            await catalog_repo.set_album_cover_path(db, album_doc["_id"], cover_path)
 
         if missing_paths:
-            await scan_jobs_repo.update_progress(db, job_id, removedCount=len(missing_paths))
+            progress.add(removedCount=len(missing_paths))
+        await progress.flush()
+
+        # Aggregate rebuilds only matter when something changed.
+        if added or updated or errors or deleted_songs:
+            affected_albums = {s["albumId"] for s in deleted_songs if s.get("albumId")}
+            for album_id in affected_albums:
+                await catalog_repo.recount_album_songs(db, album_id)
+            await catalog_repo.delete_orphan_albums(db)
+            await catalog_repo.delete_orphan_artists(db)
+            await catalog_repo.recount_genres(db)
 
         await scan_jobs_repo.complete_job(db, job_id, status="completed")
         scan_doc = await db.scanJobs.find_one({"_id": job_id}, {"triggeredBy": 1})
         if scan_doc:
             await _link_ingest_album(db, scan_doc)
         logger.info(
-            "Scan job %s completed (seen=%s, removed=%s)",
+            "Scan job %s completed (seen=%s, added=%s, updated=%s, removed=%s, errors=%s)",
             job_id,
             len(seen_paths),
+            added,
+            updated,
             len(missing_paths),
+            errors,
         )
     except Exception as exc:  # noqa: BLE001
         logger.exception("Scan job %s failed", job_id)
@@ -127,14 +218,16 @@ async def _scan_one_file(
     *,
     absolute_path: str,
     relative_path: str,
-    job_id: str,
-) -> None:
+    index: dict[str, dict],
+    cover_sources: dict[str, str],
+) -> str:
+    """Scan one file against the preloaded index.
+
+    Returns "added", "updated", "unchanged", or "skipped" (unreadable file).
+    """
     stat = os.stat(absolute_path)
 
-    existing = await db.songs.find_one(
-        {"path": relative_path},
-        {"fileMtime": 1, "fileSize": 1, "albumId": 1, "lyricsMtimeNs": 1, "lyricsFileSize": 1},
-    )
+    existing = index.get(relative_path)
     try:
         sidecar = read_sidecar(absolute_path)
     except (OSError, UnicodeError, ValueError) as exc:
@@ -146,28 +239,19 @@ async def _scan_one_file(
         or existing.get("lyricsFileSize") != sidecar.size
     )
     if existing and existing.get("fileMtime") == int(stat.st_mtime) and existing.get("fileSize") == stat.st_size:
-        if lyrics_changed:
+        if lyrics_changed and existing.get("_id"):
             await catalog_repo.set_song_lyrics(db, existing["_id"], lyrics_fields(sidecar))
-        # File unchanged — still refresh cover if the cached JPEG went missing.
+        # File unchanged — remember its album so missing cached covers can be
+        # healed once per album after the walk.
         album_id = existing.get("albumId")
         if album_id:
-            album_doc = await catalog_repo.get_album(db, album_id)
-            if album_doc and _cover_needs_refresh(album_doc):
-                tags = extract_tags(absolute_path)
-                if tags:
-                    artwork_bytes = tags.embedded_artwork or find_sidecar_artwork(os.path.dirname(absolute_path))
-                    if artwork_bytes:
-                        cover_path = save_album_cover(album_doc["_id"], artwork_bytes)
-                        if cover_path:
-                            await catalog_repo.set_album_cover_path(db, album_doc["_id"], cover_path)
-        await scan_jobs_repo.update_progress(db, job_id, scannedCount=1)
-        return
+            cover_sources.setdefault(album_id, absolute_path)
+        return "unchanged"
 
     tags: ExtractedTags | None = extract_tags(absolute_path)
     if tags is None:
         logger.warning("Skipping unreadable/unparseable audio file: %s", relative_path)
-        await scan_jobs_repo.update_progress(db, job_id, scannedCount=1, errorCount=1)
-        return
+        return "skipped"
 
     artist_doc = None
     if tags.album_artist:
@@ -223,4 +307,4 @@ async def _scan_one_file(
     if album_doc:
         await catalog_repo.recount_album_songs(db, album_doc["_id"])
 
-    await scan_jobs_repo.update_progress(db, job_id, scannedCount=1, **({"addedCount": 1} if created else {"updatedCount": 1}))
+    return "added" if created else "updated"

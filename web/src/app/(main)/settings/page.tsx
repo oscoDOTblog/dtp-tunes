@@ -556,7 +556,7 @@ function AdminScanSection() {
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold text-fg-primary">Library scan</h2>
       <p className="text-sm text-fg-secondary">
-        Scans the mounted <code>/music</code> folder for new, changed, and removed files.
+        Incremental scan of the mounted <code>/music</code> folder — new, changed, and removed files are processed; unchanged files are skipped in seconds.
       </p>
       <Button onClick={triggerScan} className="w-fit" disabled={scanning || resetting}>
         <RefreshCcw size={16} className={scanning ? "animate-spin" : undefined} />
