@@ -50,8 +50,7 @@ single collections after pointing `--restore` output at a fresh database.
 > BSON stores datetimes with millisecond precision, so a restored document
 > may lose sub-millisecond timestamp detail (the same trade-off as
 > `mongodump`). Restore while the stack is stopped (`docker compose stop api
-> worker ingest-worker playlist-transfer-worker`) to avoid writes racing the
-> restore.
+> worker ingest-worker`) to avoid writes racing the restore.
 
 ## Configuration (.env)
 

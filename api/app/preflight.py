@@ -63,29 +63,6 @@ def validate_environment() -> tuple[list[str], list[str]]:
     if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
         errors.append("APP_PUBLIC_URL must be an absolute http:// or https:// URL")
 
-    apple = {
-        "APPLE_MUSIC_TEAM_ID": _value("APPLE_MUSIC_TEAM_ID"),
-        "APPLE_MUSIC_KEY_ID": _value("APPLE_MUSIC_KEY_ID"),
-        "APPLE_MUSIC_PRIVATE_KEY": _value("APPLE_MUSIC_PRIVATE_KEY"),
-    }
-    configured_apple = [name for name, value in apple.items() if value]
-    if configured_apple and len(configured_apple) != len(apple):
-        missing = ", ".join(name for name, value in apple.items() if not value)
-        warnings.append(f"Apple Music playlist import is incomplete; missing {missing}")
-    elif not configured_apple:
-        warnings.append("Apple Music credentials are absent; playlist import will be unavailable")
-
-    google = {
-        "GOOGLE_OAUTH_CLIENT_ID": _value("GOOGLE_OAUTH_CLIENT_ID"),
-        "GOOGLE_OAUTH_CLIENT_SECRET": _value("GOOGLE_OAUTH_CLIENT_SECRET"),
-    }
-    configured_google = [name for name, value in google.items() if value]
-    if configured_google and len(configured_google) != len(google):
-        missing = ", ".join(name for name, value in google.items() if not value)
-        warnings.append(f"YouTube playlist import is incomplete; missing {missing}")
-    elif not configured_google:
-        warnings.append("Google OAuth credentials are absent; YouTube playlist import will be unavailable")
-
     return errors, warnings
 
 
