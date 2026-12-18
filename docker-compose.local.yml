@@ -29,7 +29,3 @@ services:
   ingest-worker:
     environment:
       MONGODB_COLLECTION_PREFIX: tunes_dev_
-
-  playlist-transfer-worker:
-    environment:
-      MONGODB_COLLECTION_PREFIX: tunes_dev_
