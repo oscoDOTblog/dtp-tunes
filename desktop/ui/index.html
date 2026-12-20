@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>DTP Tunes Sync</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>DTP Tunes Sync <span class="m0-badge">M0</span></h1>
+
+      <section>
+        <h2>Settings</h2>
+        <form id="settings">
+          <label>Server URL <input id="serverUrl" type="url" placeholder="https://music.example.com" required /></label>
+          <label>Username <input id="username" type="text" autocomplete="username" placeholder="you" /></label>
+          <label>API key <input id="apiKey" type="password" placeholder="keyId.secret — Settings → Subsonic API keys" /></label>
+          <label>Sync root <input id="syncRoot" type="text" placeholder="~/Music/dtp-tunes" /></label>
+          <div class="row">
+            <button type="submit" id="save">Save settings</button>
+            <button type="button" id="test">Test connection</button>
+          </div>
+        </form>
+      </section>
+
+      <section>
+        <h2>Playlists</h2>
+        <div class="row">
+          <button type="button" id="refresh">Refresh playlists</button>
+        </div>
+        <table id="playlists">
+          <thead>
+            <tr><th>Name</th><th>Songs</th><th>Last changed</th><th></th></tr>
+          </thead>
+          <tbody id="playlistRows"></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Log</h2>
+        <pre id="log" aria-live="polite"></pre>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

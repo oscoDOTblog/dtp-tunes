@@ -11,7 +11,9 @@ together, [`docs/V1_SCOPE.md`](docs/V1_SCOPE.md) for what's in/out of scope,
 [`docs/SUBSONIC_COMPATIBILITY.md`](docs/SUBSONIC_COMPATIBILITY.md) for the
 tested endpoint/client matrix, and
 [`docs/RUNTIPI_DEPLOYMENT.md`](docs/RUNTIPI_DEPLOYMENT.md) for putting the
-stack behind Runtipi Traefik on a public custom domain.
+stack behind Runtipi Traefik on a public custom domain, and
+[`docs/DESKTOP_SYNC.md`](docs/DESKTOP_SYNC.md) for the planned desktop
+offline-sync companion app.
 
 ## Services
 

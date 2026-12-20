@@ -14,6 +14,8 @@
 #   make prod-down                 stop production (volumes preserved)
 #   make prod-health                check the production /health endpoint
 #   make prod-ps                   list production containers
+#   make desktop-dev               run the desktop companion app (tauri dev)
+#   make desktop-cli ARGS="ping"   run the dtp-sync CLI (see desktop/README.md)
 #
 # Secrets live only in .env (gitignored). No flags to remember.
 
@@ -26,11 +28,12 @@ HEALTH_TRIES ?= 30
 HEALTH_WAIT ?= 5
 
 # Portable style: one logical line per recipe step (works on old BSD make too).
-.PHONY: help local-up local-down local-config local-ps local-reset prod-config prod-deploy prod-down prod-health prod-ps
+.PHONY: help local-up local-down local-config local-ps local-reset prod-config prod-deploy prod-down prod-health prod-ps desktop-dev desktop-cli desktop-build desktop-test
 
 help:
 	@echo "Targets: local-up [ARGS=-d], local-down, local-config, local-ps,"
 	@echo "         local-reset CONFIRM=yes, prod-config, prod-deploy, prod-down, prod-health, prod-ps"
+	@echo "         desktop-dev, desktop-cli [ARGS=...], desktop-build, desktop-test"
 
 local-up:
 	@echo "Local debug collections: <MONGODB_DB from .env>/tunes_dev_*"
@@ -80,3 +83,19 @@ prod-down:
 
 prod-ps:
 	$(COMPOSE_PROD) ps
+
+# --- Desktop companion (Tauri, see docs/DESKTOP_SYNC.md) -------------------
+
+desktop-dev:
+	cd desktop && npm run dev
+
+desktop-build:
+	cd desktop && npm run build
+
+desktop-test:
+	cd desktop && cargo test -p dtp-tunes-core
+
+# Runs against the config in the platform config dir (or DTP_SYNC_CONFIG).
+# Example: make desktop-cli ARGS="playlists"
+desktop-cli:
+	cd desktop && cargo run -q -p dtp-tunes-core --bin dtp-sync -- $(ARGS)

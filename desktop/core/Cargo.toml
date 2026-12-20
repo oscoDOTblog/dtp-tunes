@@ -1,0 +1,17 @@
+[package]
+name = "dtp-tunes-core"
+version = "0.1.0"
+edition = "2021"
+description = "Playlist-to-folder sync engine for the dtp-tunes desktop companion"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+dirs = { workspace = true }
+
+[[bin]]
+name = "dtp-sync"
+path = "src/bin/dtp-sync.rs"
