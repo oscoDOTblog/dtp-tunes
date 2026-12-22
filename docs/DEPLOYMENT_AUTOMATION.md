@@ -3,7 +3,7 @@
 Production is updated automatically, with CI as the quality gate and cron as
 the delivery mechanism. **Nothing in this repository deploys itself** — the
 cron/CD logic lives in the separate automation repository
-[oscoDOTblog/forest-house-k4](https://github.com/oscoDOTblog/forest-house-k4)
+[oscoDOTblog/dtp-k4](https://github.com/oscoDOTblog/dtp-k4)
 (see its `docs/DTP_TUNES_CRON.md` for full setup and troubleshooting).
 
 ## How it works
@@ -38,6 +38,12 @@ cron/CD logic lives in the separate automation repository
 - Manual deploys (`make prod-deploy`) still work, but cron ticks run on their
   own schedule — coordinate manually or pause the cron entry first if you are
   mid-repair (see the automation repo's doc).
+- `make prod-deploy` removes containers for services that are no longer in the
+  Compose files, so deleting a service also stops it in production. Named
+  volumes are kept.
+- Never run `sudo git pull` in the production checkout. It leaves root-owned
+  directories that Git cannot clean up later, and stale source files then end
+  up in the Docker build.
 - There is **no automatic rollback**: a failed deploy keeps the previous
   running containers only if Compose kept them up; check `make prod-ps` and
   logs, then fix forward.

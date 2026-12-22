@@ -137,7 +137,7 @@ For Add Music deployment and the `rath` library ACLs, see
 Production updates happen automatically: every push to `main` runs
 **DTP Tunes CI** (`.github/workflows/ci.yml` — backend tests, web typecheck and
 build), and an Ubuntu cron job in the
-[oscoDOTblog/forest-house-k4](https://github.com/oscoDOTblog/forest-house-k4)
+[oscoDOTblog/dtp-k4](https://github.com/oscoDOTblog/dtp-k4)
 automation repo checks every five minutes, deploys the latest remote `main`
 SHA only after a successful CI run for that exact commit, and reuses
 `make prod-deploy`. Setup, troubleshooting, and pausing instructions live in
