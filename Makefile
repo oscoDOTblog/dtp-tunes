@@ -60,7 +60,7 @@ prod-config:
 
 prod-deploy:
 	$(COMPOSE_PROD) run --rm --build config-check
-	$(COMPOSE_PROD) up -d --build
+	$(COMPOSE_PROD) up -d --build --remove-orphans
 	$(MAKE) prod-health
 
 # Same check prod-deploy runs, usable on its own against a running stack.
